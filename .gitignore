@@ -82,6 +82,8 @@
 !.claude/launchd/
 .claude/launchd/*
 !.claude/launchd/*.plist
+# OMC 설정. Orca 프로필의 .omc-config.json 은 이 파일을 가리키는 심볼릭 링크다
+!.claude/.omc-config.json
 
 # 에이전트 공통 개인 지침 원본 (.claude/CLAUDE.md 가 가져오고 .codex/AGENTS.md 는 스크립트가 만든다)
 !.agents/
