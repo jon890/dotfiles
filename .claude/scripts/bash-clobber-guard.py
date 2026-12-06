@@ -19,6 +19,8 @@ Claude Code 의 Bash 도구는 자기 셸에 `noclobber` 를 켠다.
 
 `2>&1` 같은 fd 복제와 `/dev/null` 로 가는 리다이렉트만 있으면 바꾸지 않는다.
 noclobber 와 상관이 없어 거절할 까닭이 없다.
+따옴표 안의 부등호(커밋 메시지의 `<noreply@...>`, `"a > b"`)도 리다이렉트로 세지 않는다.
+큰따옴표 안에 명령 치환(`$(`, 역따옴표)이 있으면 그 안에서 리다이렉트가 돌 수 있어 센다.
 
 zsh 는 따옴표 없는 `=` 로 시작하는 낱말을 명령 경로로 바꾼다(EQUALS).
 `echo =====` 가 `==== not found` 로 실패하므로, 그런 낱말이 보이면 `setopt no_equals;` 를 붙이라고 안내한다.
@@ -87,6 +89,19 @@ def strip_double_quoted(text: str) -> str:
     return re.sub(r'"(?:[^"\\]|\\.)*"', '""', text)
 
 
+def strip_plain_double_quoted(text: str) -> str:
+    """명령 치환이 없는 큰따옴표 구간을 지운다.
+
+    `git commit -m "... <noreply@x>"` 나 `echo "a > b"` 의 부등호는 리다이렉트가 아니다.
+    `"$(cat > f)"` 처럼 `$(` 나 역따옴표가 든 구간은 안에서 리다이렉트가 돌 수 있어 남긴다.
+    """
+    return re.sub(
+        r'"(?:[^"\\]|\\.)*"',
+        lambda m: m.group(0) if ("$(" in m.group(0) or "`" in m.group(0)) else '""',
+        text,
+    )
+
+
 def peel_prefixes(command: str) -> tuple[set[str], str]:
     """명령 앞에 이미 붙은 접두어를 떼어 낸다."""
     found: set[str] = set()
@@ -108,7 +123,7 @@ def needed_prefixes(command: str) -> list[str]:
     needed: list[str] = []
     if EQUALS_PREFIX not in present and EQUALS_WORD.search(strip_double_quoted(body)):
         needed.append(EQUALS_PREFIX)
-    if PREFIX not in present and REDIRECT.search(NON_FILE_REDIRECT.sub("", body)):
+    if PREFIX not in present and REDIRECT.search(NON_FILE_REDIRECT.sub("", strip_plain_double_quoted(body))):
         needed.append(PREFIX)
     return needed
 

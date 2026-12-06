@@ -50,6 +50,14 @@ class RedirectTests(unittest.TestCase):
         self.assertIsNone(run_hook("grep -n '> 인용' README.md"))
         self.assertIsNone(run_hook("cat <<'EOF'\n> 인용문\nEOF"))
 
+    def test_double_quoted_brackets_are_ignored(self):
+        self.assertIsNone(run_hook('git commit -m "제목\n\nCo-Authored-By: Claude <noreply@anthropic.com>"'))
+        self.assertIsNone(run_hook('echo "a > b"'))
+
+    def test_command_substitution_in_double_quotes_still_counts(self):
+        self.assertEqual(run_hook('echo "$(cat > out.txt)"'), CLOBBER + 'echo "$(cat > out.txt)"')
+        self.assertEqual(run_hook('echo "a > b" > out.txt'), CLOBBER + 'echo "a > b" > out.txt')
+
     def test_existing_prefix_is_not_repeated(self):
         self.assertIsNone(run_hook(CLOBBER + "echo x > out.txt"))
 
