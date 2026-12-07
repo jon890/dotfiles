@@ -12,4 +12,4 @@ pnpm = "latest"
 "cargo:zenith" = "latest"
 "cargo:zoxide" = "latest"
 "npm:@bifos/dooray-cli" = { version = "0.33.0", allow_low_downloads = "true" }
-"npm:@bifos/nhncloud-cli" = { version = "0.24.0", allow_low_downloads = true }
+"npm:@bifos/nhncloud-cli" = { version = "0.25.0", allow_low_downloads = true }
