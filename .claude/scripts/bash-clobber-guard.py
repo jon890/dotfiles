@@ -55,6 +55,10 @@ NON_FILE_REDIRECT = re.compile(r"\d*>&(?:\d+|-)|&>>?\s*/dev/null|\d*>>?\s*/dev/n
 # 낱말 가운데의 `=`(`a=b`, `--opt=v`)는 걸리지 않는다.
 EQUALS_WORD = re.compile(r"(?:^|(?<=[\s;|&(]))=\S")
 
+# 명령 맨 앞에 이미 있는 옵션 문. `set +o noclobber;` 와 `setopt <옵션들>;` 이다.
+CLOBBER_LEAD = re.compile(r"set\s+\+o\s+noclobber\s*;\s*")
+SETOPT_LEAD = re.compile(r"setopt\s+([A-Za-z_ \t]+?)\s*;\s*")
+
 
 def strip_heredocs(command: str) -> str:
     """heredoc 본문을 지운다.
@@ -103,17 +107,28 @@ def strip_plain_double_quoted(text: str) -> str:
 
 
 def peel_prefixes(command: str) -> tuple[set[str], str]:
-    """명령 앞에 이미 붙은 접두어를 떼어 낸다."""
+    """명령 앞에 이미 붙은 접두어를 떼어 낸다.
+
+    `setopt no_equals null_glob;` 처럼 옵션을 함께 쓴 꼴과 공백이 다른 꼴도 같은 접두어로 본다.
+    정확히 같은 글자만 알아보면 이미 켠 옵션 앞에 한 번 더 붙여, 자동 승인 판정을 다시 받게 된다(2026-12-04).
+    """
     found: set[str] = set()
     rest = command
     while True:
-        for prefix in (PREFIX, EQUALS_PREFIX):
-            if rest.startswith(prefix):
-                found.add(prefix)
-                rest = rest[len(prefix):]
-                break
-        else:
-            return found, rest
+        lead = rest.lstrip()
+        clobber = CLOBBER_LEAD.match(lead)
+        if clobber:
+            found.add(PREFIX)
+            rest = lead[clobber.end():]
+            continue
+        setopt = SETOPT_LEAD.match(lead)
+        if setopt:
+            options = setopt.group(1).lower().replace("_", "").split()
+            if "noequals" in options:
+                found.add(EQUALS_PREFIX)
+            rest = lead[setopt.end():]
+            continue
+        return found, rest
 
 
 def needed_prefixes(command: str) -> list[str]:

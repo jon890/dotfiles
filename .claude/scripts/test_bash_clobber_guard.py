@@ -104,6 +104,20 @@ class EqualsWordTests(unittest.TestCase):
         """두 접두어가 다 있으면 통과한다"""
         self.assertIsNone(run_hook(EQUALS + CLOBBER + "echo ===== > out.txt"))
 
+    def test_setopt_with_other_options_is_left_alone(self):
+        """setopt 에 no_equals 와 다른 옵션을 함께 써도 이미 접두어가 붙은 것으로 보고 그대로 둔다."""
+        self.assertIsNone(run_hook("setopt no_equals null_glob; echo ======"))
+        self.assertIsNone(run_hook("set +o noclobber; setopt no_equals no_nomatch; echo ===== > out.txt"))
+
+    def test_setopt_without_no_equals_still_gets_prefix(self):
+        """setopt 에 no_equals 가 없으면 = 낱말 접두어를 붙이라고 한다."""
+        command = "setopt null_glob; echo ======"
+        self.assertEqual(run_hook(command), EQUALS + command)
+
+    def test_prefix_spacing_variants_are_recognized(self):
+        """set +o noclobber 와 setopt 의 공백과 대소문자가 달라도 같은 접두어로 알아본다."""
+        self.assertIsNone(run_hook("set  +o noclobber ;setopt  NO_EQUALS ; echo ===== > out.txt"))
+
 
 class ZshBehaviourTests(unittest.TestCase):
     def test_prefix_makes_equals_word_literal_in_zsh(self):
