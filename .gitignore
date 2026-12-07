@@ -63,6 +63,8 @@
 !.claude/references/
 .claude/references/*
 !.claude/references/*.md
+# 사내 주소, 동료 이름, 결제 정보가 든 업무 절차라 공개 저장소에 올리지 않는다
+.claude/references/subscription-receipts.md
 !.claude/references/assets/
 .claude/references/assets/*
 !.claude/references/assets/*.html
@@ -71,9 +73,9 @@
 !.claude/scripts/*.sh
 !.claude/scripts/*.py
 !.claude/scripts/*.ts
+!.claude/scripts/codex-hooks-list.mjs
 !.claude/scripts/browser-driver
 !.claude/hud/
-!.claude/scripts/codex-hooks-list.mjs
 .claude/hud/*
 !.claude/hud/omc-hud-wrap.sh
 !.claude/bin/
