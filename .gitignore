@@ -73,6 +73,7 @@
 !.claude/scripts/*.ts
 !.claude/scripts/browser-driver
 !.claude/hud/
+!.claude/scripts/codex-hooks-list.mjs
 .claude/hud/*
 !.claude/hud/omc-hud-wrap.sh
 !.claude/bin/
