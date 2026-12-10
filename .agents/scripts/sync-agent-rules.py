@@ -29,7 +29,7 @@ OMX_END = b"<!-- OMX:AGENTS:END -->"
 CODEX_HEADER = """\
 # Codex 개인 지침
 
-이 아래 개인 지침은 `.agents/personal-rules.md` 에서 `scripts/sync-agent-rules.py` 가 만든다. 이 파일을 직접 고치지 않고 원본을 고친 뒤 스크립트를 돌린다.
+이 아래 개인 지침은 `.agents/personal-rules.md` 에서 `.agents/scripts/sync-agent-rules.py` 가 만든다. 이 파일을 직접 고치지 않고 원본을 고친 뒤 스크립트를 돌린다.
 OMX 관리 영역은 설치 도구가 갱신하므로 직접 수정하지 않는다.
 
 """
@@ -113,7 +113,7 @@ def run(root: Path, check: bool) -> int:
                 tofile=f"{CODEX} (원본에서 만든 것)",
             )
             sys.stderr.writelines(diff)
-            problems.append(f"{CODEX} 가 {SOURCE} 와 어긋났다. scripts/sync-agent-rules.py 를 돌린다")
+            problems.append(f"{CODEX} 가 {SOURCE} 와 어긋났다. .agents/scripts/sync-agent-rules.py 를 돌린다")
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1 if problems else 0
@@ -136,8 +136,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--root",
         type=Path,
-        default=Path(__file__).resolve().parent.parent,
-        help="지침 파일이 있는 저장소 루트(기본: 스크립트의 상위 폴더)",
+        default=Path(__file__).resolve().parents[2],
+        help="지침 파일이 있는 저장소 루트(기본: 스크립트에서 두 단계 위 폴더)",
     )
     args = parser.parse_args(argv)
     return run(args.root, args.check)

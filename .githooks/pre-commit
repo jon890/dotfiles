@@ -25,7 +25,7 @@ ALLOWED_SUFFIXES = (
     "codeberg.org",
 )
 
-# 이 파일들이 바뀐 커밋이면 scripts/sync-agent-rules.py --check 로 원본과의 일치를 본다.
+# 이 파일들이 바뀐 커밋이면 .agents/scripts/sync-agent-rules.py --check 로 원본과의 일치를 본다.
 AGENT_RULE_FILES = (
     ".agents/personal-rules.md",
     ".claude/CLAUDE.md",
@@ -74,12 +74,12 @@ def check_agent_rules() -> int:
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
     ).stdout.strip()
     checked = subprocess.run(
-        [sys.executable, f"{top}/scripts/sync-agent-rules.py", "--check", "--root", top],
+        [sys.executable, f"{top}/.agents/scripts/sync-agent-rules.py", "--check", "--root", top],
     )
     if checked.returncode != 0:
         print(
             "\n커밋을 멈춘다. 에이전트 지침이 .agents/personal-rules.md 와 어긋났다."
-            "\n원본을 고친 뒤 scripts/sync-agent-rules.py 를 돌려 .codex/AGENTS.md 를 다시 만든다.",
+            "\n원본을 고친 뒤 .agents/scripts/sync-agent-rules.py 를 돌려 .codex/AGENTS.md 를 다시 만든다.",
             file=sys.stderr,
         )
         return 1

@@ -2,7 +2,7 @@
 
 ## Claude 전용
 
-위의 개인 지침은 `.agents/personal-rules.md` 가 원본이다. Codex 의 `.codex/AGENTS.md` 도 같은 원본에서 만든다. 공통 규칙은 원본을 고치고 `scripts/sync-agent-rules.py` 를 돌린다.
+위의 개인 지침은 `.agents/personal-rules.md` 가 원본이다. Codex 의 `.codex/AGENTS.md` 도 같은 원본에서 만든다. 공통 규칙은 원본을 고치고 `.agents/scripts/sync-agent-rules.py` 를 돌린다.
 
 ### 언어와 메모리
 

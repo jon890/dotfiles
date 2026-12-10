@@ -93,13 +93,13 @@
 .agents/*
 !.agents/personal-rules.md
 
-# 지침 동기화 스크립트와 테스트
-!scripts/
-scripts/*
-!scripts/sync-agent-rules.py
-!scripts/tests/
-scripts/tests/*
-!scripts/tests/test_sync_agent_rules.py
+# 에이전트 공통 스크립트. 지침 동기화 스크립트와 테스트만 추적한다
+!.agents/scripts/
+.agents/scripts/*
+!.agents/scripts/sync-agent-rules.py
+!.agents/scripts/tests/
+.agents/scripts/tests/*
+!.agents/scripts/tests/test_sync_agent_rules.py
 
 # Codex 전역 instruction
 !.codex/

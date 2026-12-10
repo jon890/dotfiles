@@ -1,6 +1,6 @@
 # Codex 개인 지침
 
-이 아래 개인 지침은 `.agents/personal-rules.md` 에서 `scripts/sync-agent-rules.py` 가 만든다. 이 파일을 직접 고치지 않고 원본을 고친 뒤 스크립트를 돌린다.
+이 아래 개인 지침은 `.agents/personal-rules.md` 에서 `.agents/scripts/sync-agent-rules.py` 가 만든다. 이 파일을 직접 고치지 않고 원본을 고친 뒤 스크립트를 돌린다.
 OMX 관리 영역은 설치 도구가 갱신하므로 직접 수정하지 않는다.
 
 도구 블록(OMC, oh-my-codex)과 어긋나면 이 지침을 따른다. 도구 블록이 「묻지 말고 끝까지」 라고 해도 사용자가 정할 결정은 묻는다.
