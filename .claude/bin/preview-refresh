@@ -111,6 +111,8 @@ def list_tabs_script(bundle_id):
     return f'''
 if application id "{bundle_id}" is not running then return ""
 set out to ""
+-- tell 블록 안에서 `tab` 은 브라우저의 탭 객체로 읽히므로 구분자를 밖에서 정한다
+set sep to character id 9
 tell application id "{bundle_id}"
   set wi to 0
   repeat with w in windows
@@ -118,7 +120,7 @@ tell application id "{bundle_id}"
     set ti to 0
     repeat with t in (tabs of w)
       set ti to ti + 1
-      set out to out & wi & tab & ti & tab & (URL of t as text) & linefeed
+      set out to out & wi & sep & ti & sep & (URL of t as text) & linefeed
     end repeat
   end repeat
 end tell

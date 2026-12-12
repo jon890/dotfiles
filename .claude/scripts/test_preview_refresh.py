@@ -184,6 +184,14 @@ class BrowserDetectionTests(unittest.TestCase):
         self.assertIn("set URL of tab 1 of window 1", safari)
 
 
+class ListScriptTests(unittest.TestCase):
+    def test_separator_defined_outside_tell_block(self):
+        """탭 목록 스크립트는 구분자를 tell 블록 밖의 character id 9 로 쓴다(블록 안 `tab` 은 브라우저 탭 객체로 읽힌다)"""
+        script = preview_refresh.list_tabs_script("com.google.chrome")
+        self.assertLess(script.index("set sep to character id 9"), script.index("tell application id"))
+        self.assertNotIn("& tab &", script)
+
+
 class CommandLineTests(unittest.TestCase):
     def test_missing_file_is_argument_error(self):
         """없는 파일이나 인자 개수 오류는 브라우저를 부르지 않고 종료 코드 2 로 끝난다"""
