@@ -68,3 +68,8 @@ fi
 [ -f "$HOME/.config/sops/age/keys.txt" ] && export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
 
 export PATH="$HOME/.local/bin:$PATH"
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+# 완성 경로(fpath)는 zim 의 compinit 보다 먼저 ~/.zshrc.d/grok.sh 에서 더한다. 여기서 compinit 을 다시 부르면 zim 이 경고를 낸다
+# <<< grok installer <<<

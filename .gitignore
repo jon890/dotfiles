@@ -28,6 +28,7 @@
 !.zshrc.d/zoxide.sh
 !.zshrc.d/ssh.sh
 !.zshrc.d/zz-kube-ps1.sh
+!.zshrc.d/grok.sh
 !.testcontainers.properties
 
 # XDG config
