@@ -83,6 +83,7 @@
 .claude/bin/*
 !.claude/bin/gh-rotate-secret
 !.claude/bin/docker-prune-daily
+!.claude/bin/preview-refresh
 !.claude/launchd/
 .claude/launchd/*
 !.claude/launchd/*.plist

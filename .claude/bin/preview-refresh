@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""브라우저에 이미 열린 로컬 파일 탭을 새로 고치고, 없으면 새로 연다.
+
+usage: preview-refresh <파일>
+
+시스템 기본 브라우저(LaunchServices 의 http 처리기)의 모든 창과 탭에서
+그 파일의 file:// 주소를 찾아 새로 고친다. 같은 파일이 여러 탭에 열려
+있으면 모두 새로 고친다. 열린 탭이 없거나 브라우저가 꺼져 있으면 기본
+브라우저로 연다.
+
+탭을 찾는 방법은 AppleScript 다. Chrome 계열과 Safari 만 지원하고, 그 밖의
+브라우저는 탭을 찾지 않고 `open` 으로 연다. 처음 실행할 때 macOS 가
+브라우저 자동화를 허락할지 묻는다.
+
+주소 비교는 쿼리와 프래그먼트를 빼고, 퍼센트 인코딩을 풀고, 심볼릭 링크를
+풀고(/tmp 와 /private/tmp), 한글 파일 이름의 NFC 와 NFD 차이를 없앤 경로로 한다.
+
+종료 코드: 0 새로 고침 또는 열기 완료, 1 브라우저 호출 실패, 2 인자 오류
+"""
+
+import os
+import plistlib
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+LAUNCH_SERVICES_PLIST = (
+    Path.home()
+    / "Library"
+    / "Preferences"
+    / "com.apple.LaunchServices"
+    / "com.apple.launchservices.secure.plist"
+)
+# LaunchServices 에 기록이 없으면 macOS 기본값인 Safari 가 기본 브라우저다
+FALLBACK_BUNDLE_ID = "com.apple.safari"
+CHROMIUM_BUNDLE_IDS = {
+    "com.google.chrome",
+    "com.google.chrome.canary",
+    "org.chromium.chromium",
+    "com.microsoft.edgemac",
+    "com.brave.browser",
+    "com.vivaldi.vivaldi",
+}
+SAFARI_BUNDLE_IDS = {"com.apple.safari", "com.apple.safaritechnologypreview"}
+FIELD_SEPARATOR = "\t"
+
+
+def default_browser_bundle_id(plist_path=LAUNCH_SERVICES_PLIST):
+    """http 주소를 여는 앱의 bundle id 를 소문자로 돌려준다."""
+    try:
+        with open(plist_path, "rb") as handle:
+            handlers = plistlib.load(handle).get("LSHandlers", [])
+    except (OSError, plistlib.InvalidFileException):
+        return FALLBACK_BUNDLE_ID
+    for handler in handlers:
+        if handler.get("LSHandlerURLScheme") == "http":
+            bundle_id = handler.get("LSHandlerRoleAll")
+            if bundle_id:
+                return bundle_id.lower()
+    return FALLBACK_BUNDLE_ID
+
+
+def normalize_path(raw_path):
+    """비교용 경로를 만든다. 심볼릭 링크를 풀고 유니코드를 NFC 로 맞춘다."""
+    resolved = os.path.realpath(os.path.expanduser(raw_path))
+    return unicodedata.normalize("NFC", resolved)
+
+
+def file_url_to_path(url):
+    """file:// 주소의 경로를 돌려준다. file 주소가 아니면 None 이다."""
+    parts = urlsplit(url)
+    if parts.scheme.lower() != "file" or parts.netloc not in ("", "localhost"):
+        return None
+    return unquote(parts.path)
+
+
+def tab_matches(url, target_path):
+    """탭 주소가 대상 파일(normalize_path 를 거친 경로)을 가리키는지 본다."""
+    tab_path = file_url_to_path(url)
+    if tab_path is None:
+        return False
+    return normalize_path(tab_path) == target_path
+
+
+def parse_tab_listing(output):
+    """AppleScript 가 낸 `창번호<TAB>탭번호<TAB>주소` 줄을 튜플 목록으로 바꾼다."""
+    tabs = []
+    for line in output.splitlines():
+        fields = line.split(FIELD_SEPARATOR, 2)
+        if len(fields) != 3 or not fields[0].isdigit() or not fields[1].isdigit():
+            continue
+        tabs.append((int(fields[0]), int(fields[1]), fields[2]))
+    return tabs
+
+
+def matching_tabs(tabs, target_path):
+    return [(window, tab) for window, tab, url in tabs if tab_matches(url, target_path)]
+
+
+def browser_family(bundle_id):
+    if bundle_id in CHROMIUM_BUNDLE_IDS:
+        return "chromium"
+    if bundle_id in SAFARI_BUNDLE_IDS:
+        return "safari"
+    return None
+
+
+def list_tabs_script(bundle_id):
+    return f'''
+if application id "{bundle_id}" is not running then return ""
+set out to ""
+-- tell 블록 안에서 `tab` 은 브라우저의 탭 객체로 읽히므로 구분자를 밖에서 정한다
+set sep to character id 9
+tell application id "{bundle_id}"
+  set wi to 0
+  repeat with w in windows
+    set wi to wi + 1
+    set ti to 0
+    repeat with t in (tabs of w)
+      set ti to ti + 1
+      set out to out & wi & sep & ti & sep & (URL of t as text) & linefeed
+    end repeat
+  end repeat
+end tell
+return out
+'''
+
+
+def reload_script(bundle_id, family, targets):
+    if family == "chromium":
+        action = "reload tab {tab} of window {window}"
+    else:
+        action = "set URL of tab {tab} of window {window} to (URL of tab {tab} of window {window})"
+    lines = [action.format(window=window, tab=tab) for window, tab in targets]
+    return f'tell application id "{bundle_id}"\n' + "\n".join(lines) + "\nend tell\n"
+
+
+def run_osascript(script):
+    result = subprocess.run(
+        ["osascript", "-"], input=script, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "osascript 실패")
+    return result.stdout
+
+
+def open_in_browser(path, bundle_id):
+    command = ["open", "-b", bundle_id, path] if bundle_id else ["open", path]
+    subprocess.run(command, check=True)
+
+
+def main(argv):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
+    if len(argv) != 1:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    target = argv[0]
+    if not os.path.isfile(target):
+        print(f"preview-refresh: 파일이 없다: {target}", file=sys.stderr)
+        return 2
+    target_path = normalize_path(target)
+    bundle_id = default_browser_bundle_id()
+    family = browser_family(bundle_id)
+    try:
+        if family is None:
+            print(f"preview-refresh: 탭을 찾지 못하는 브라우저({bundle_id})라 새로 연다")
+            open_in_browser(target_path, bundle_id)
+            return 0
+        tabs = parse_tab_listing(run_osascript(list_tabs_script(bundle_id)))
+        targets = matching_tabs(tabs, target_path)
+        if targets:
+            run_osascript(reload_script(bundle_id, family, targets))
+            print(f"preview-refresh: 열린 탭 {len(targets)}개를 새로 고쳤다")
+        else:
+            open_in_browser(target_path, bundle_id)
+            print("preview-refresh: 열린 탭이 없어 새로 열었다")
+    except (RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"preview-refresh: 브라우저 호출 실패: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
