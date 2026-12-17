@@ -4,15 +4,10 @@
 
 ## Claude 전용
 
-위의 개인 지침은 `.agents/personal-rules.md` 가 원본이다. Codex 의 `.codex/AGENTS.md` 도 같은 원본에서 만든다. 공통 규칙은 원본을 고치고 `.agents/scripts/sync-agent-rules.py` 를 돌린다.
-
-### 메모리
-
-- 자동 메모리(메모리 폴더와 `MEMORY.md`)를 쓰지 않는다. 사용자가 정한 규칙은 지침 문서에 둔다(사용자 결정 2026-11-23).
+위의 개인 지침은 `.agents/personal-rules.md` 가 원본이다. 공통 규칙은 원본을 고친다. Codex 의 `.codex/AGENTS.md` 는 훅이 같은 원본에서 다시 만든다.
 
 ### 세션 환경
 
-- fos-skills 플러그인을 갱신한 뒤에는 재시작을 권하지 않고 `/reload-plugins` 를 쳐 달라고 한다. 상주 루프(orch-loop)는 별도 프로세스라 따로 다시 띄운다(옛 자동 메모리에서 옮김, 2026-11-24).
 - `claude --resume` 뒤 Bash 의 `ORCA_TERMINAL_HANDLE` 이 옛 값이면 orca orchestration 이 `no_active_sender_terminal` 로 거절한다. `orca terminal list --json` 으로 이 저장소의 내 터미널을 찾아 `orca orchestration run-use --id <run> --from <h>` 로 다시 묶고 이후 Bash 앞에 `export ORCA_TERMINAL_HANDLE=<h>` 를 둔다.
 - 비밀번호나 키 입력을 받는 명령(`sudo`, `ssh -t ... sudo`, 대화형 로그인)은 `!` 로 실행하라고 안내하지 않는다. `!` 는 터미널(TTY)이 없어 sudo 가 비밀번호를 묻지 못하고 `a terminal is required` 로 실패한다. 이런 명령은 "Orca 새 터미널 탭이나 터미널 앱에 붙여 넣어 실행하고 결과를 알려 달라" 고 안내한다. `!` 는 입력이 필요 없는 명령에만 쓴다(사용자 결정 2026-12-12).
 
