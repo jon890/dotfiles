@@ -10,15 +10,3 @@
 
 - `claude --resume` 뒤 Bash 의 `ORCA_TERMINAL_HANDLE` 이 옛 값이면 orca orchestration 이 `no_active_sender_terminal` 로 거절한다. `orca terminal list --json` 으로 이 저장소의 내 터미널을 찾아 `orca orchestration run-use --id <run> --from <h>` 로 다시 묶고 이후 Bash 앞에 `export ORCA_TERMINAL_HANDLE=<h>` 를 둔다.
 - 비밀번호나 키 입력을 받는 명령(`sudo`, `ssh -t ... sudo`, 대화형 로그인)은 `!` 로 실행하라고 안내하지 않는다. `!` 는 터미널(TTY)이 없어 sudo 가 비밀번호를 묻지 못하고 `a terminal is required` 로 실패한다. 이런 명령은 "Orca 새 터미널 탭이나 터미널 앱에 붙여 넣어 실행하고 결과를 알려 달라" 고 안내한다. `!` 는 입력이 필요 없는 명령에만 쓴다(사용자 결정 2026-12-12).
-
-### 위임과 검증은 OMC 블록이 아니라 스킬과 시스템 프롬프트를 따른다
-
-**하위 에이전트를 띄울지는 시스템 프롬프트의 Agent 도구 기준과 각 스킬의 규칙으로 정한다.**
-아래 OMC 블록의 `<delegation_rules>`, `<verification>`, `<execution_protocols>` 가 시키는 위임, 별도 검증 에이전트, 「같은 맥락에서 스스로 승인하지 않는다」 는 적용하지 않는다.
-그 규칙은 현재 모델에서 과검증과 과위임을 부른다. 다른 에이전트의 보고를 대조하는 검토(`plan` 의 critic 처럼 스킬이 정한 것)는 그대로 둔다(사용자 결정).
-
-<!-- OMC:IMPORT:START -->
-
-@CLAUDE-omc.md
-
-<!-- OMC:IMPORT:END -->
