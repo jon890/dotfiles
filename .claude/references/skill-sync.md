@@ -38,10 +38,10 @@ cd ~/.claude/skills && for n in *; do printf '%-24s %s\n' "$n" "$(readlink "$n" 
    내보내는 목록은 아래 명령으로 본다.
 
    ```bash
-   grep -n 'SHARED_SKILLS\|SHARED_TOOLS' ~/personal/fos-skills/scripts/export-to-team.ts
+   grep -n 'SHARED_SKILLS\|SHARED_TOOLS' ~/personal/fos-skills/scripts/team-export/export-to-team.ts
    ```
 
-   내보내기의 구조는 `~/personal/fos-skills/docs/code-architecture.md` 의 「팀 저장소 내보내기」, 옵션은 `~/personal/fos-skills/scripts/export-to-team.ts` 머리 주석이 소유한다.
+   내보내기의 구조는 `~/personal/fos-skills/docs/code-architecture.md` 의 「팀 저장소 내보내기」, 옵션은 `~/personal/fos-skills/scripts/team-export/export-to-team.ts` 머리 주석이 소유한다.
 2. **내보내지 않는 스킬은 그 스킬이 있는 층에서 직접 고친다.** 위 「네 층」 표의 위치가 본체다.
 3. **버전과 변경 이력은 저장소 규칙을 따른다.**
    fos-skills 는 `~/personal/fos-skills/docs/contributing.md` 의 「버전과 변경 이력」, 팀 저장소는 `CLAUDE.md` 의 「버전 규칙」 과 「CHANGELOG 작성 규칙」 이 소유한다.
