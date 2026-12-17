@@ -8,5 +8,4 @@
 
 ### 세션 환경
 
-- `claude --resume` 뒤 Bash 의 `ORCA_TERMINAL_HANDLE` 이 옛 값이면 orca orchestration 이 `no_active_sender_terminal` 로 거절한다. `orca terminal list --json` 으로 이 저장소의 내 터미널을 찾아 `orca orchestration run-use --id <run> --from <h>` 로 다시 묶고 이후 Bash 앞에 `export ORCA_TERMINAL_HANDLE=<h>` 를 둔다.
 - 비밀번호나 키 입력을 받는 명령(`sudo`, `ssh -t ... sudo`, 대화형 로그인)은 `!` 로 실행하라고 안내하지 않는다. `!` 는 터미널(TTY)이 없어 sudo 가 비밀번호를 묻지 못하고 `a terminal is required` 로 실패한다. 이런 명령은 "Orca 새 터미널 탭이나 터미널 앱에 붙여 넣어 실행하고 결과를 알려 달라" 고 안내한다. `!` 는 입력이 필요 없는 명령에만 쓴다(사용자 결정 2026-12-12).
