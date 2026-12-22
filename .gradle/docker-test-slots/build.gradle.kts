@@ -18,6 +18,13 @@ java {
     }
 }
 
+// init.d 스크립트는 이 머신의 모든 Gradle 빌드가 읽는다. Gradle 8.x 저장소는 JDK 25 에서 데몬이 뜨지 않아
+// ~/.gradle/gradle.properties 의 org.gradle.java.home 으로 JDK 21 데몬을 쓴다. 그 데몬이 이 jar 를 읽을 수 있게
+// 컴파일은 JDK 25 로 하되 바이트코드는 Java 21 대상으로 만든다.
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 21
+}
+
 dependencies {
     compileOnly(gradleApi())
 }
