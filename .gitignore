@@ -4,7 +4,6 @@
 # git으로 관리할 파일들만 예외 처리
 !.bashrc
 !.gitconfig
-!.gitconfig-personal
 !.gitignore
 !.zimrc
 !.zshrc

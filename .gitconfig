@@ -1,18 +1,17 @@
+# 공통 설정과 개인 계정. 공개 저장소에 올라간다.
+# 회사 설정은 추적하지 않는 ~/.gitconfig-work 에만 둔다.
 [user]
-    name = jon890
-    email = jon89071@gmail.com
+	name = jon890
+	email = jon89071@gmail.com
 [push]
-    autoSetupRemote = true
-
-[includeIf "gitdir:~/personal/"]
-    path = ~/.gitconfig-personal
-[includeIf "gitdir:/Users/nhn/projects/"]
-    path = ~/.gitconfig-work
-[credential "https://github.com"]
-	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
-[credential "https://gist.github.com"]
+	autoSetupRemote = true
+# gh 가 로그인된 모든 호스트의 https 인증을 처리한다. 호스트를 따로 적지 않는다.
+[credential]
 	helper = 
 	helper = !/opt/homebrew/bin/gh auth git-credential
 [url "git@github-personal:"]
 	insteadOf = git@github.com:
+
+# ~/projects 아래 저장소는 회사 계정을 쓴다.
+[includeIf "gitdir:~/projects/"]
+	path = ~/.gitconfig-work
