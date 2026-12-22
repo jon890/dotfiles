@@ -73,3 +73,9 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/.grok/bin:$PATH"
 # 완성 경로(fpath)는 zim 의 compinit 보다 먼저 ~/.zshrc.d/grok.sh 에서 더한다. 여기서 compinit 을 다시 부르면 zim 이 경고를 낸다
 # <<< grok installer <<<
+
+# Orca 는 CODEX_HOME 을 계정 폴더로 두고 그 packages 는 ~/.codex/packages 링크라, codex update 가 설치 방식을 알아보지 못한다. update 만 실제 설치 위치로 돌린다
+codex() {
+  if [ "$1" = update ]; then CODEX_HOME="$HOME/.codex" command codex "$@"
+  else command codex "$@"; fi
+}
