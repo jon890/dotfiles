@@ -78,6 +78,8 @@
 !.claude/hud/
 .claude/hud/*
 !.claude/hud/omc-hud-wrap.sh
+!.claude/hud/statusline.ts
+!.claude/hud/statusline.spec.ts
 !.claude/bin/
 .claude/bin/*
 !.claude/bin/gh-rotate-secret
