@@ -12,6 +12,12 @@ if [ "${COLUMNS:-0}" -gt 0 ]; then
   export COLUMNS
 fi
 
+# OMC HUD 는 매 호출마다 세션 상태(hud-stdin-cache.json)를 작업 폴더의 .omc/state 에 쓴다.
+# 작업 폴더 파일이 계속 바뀌면 대화창에 변경 알림이 뜨고 비용·토큰 정보가 그대로 보인다.
+# 상태 폴더를 작업 폴더 밖 임시 폴더로 옮긴다(사용자 결정 2026-12-18).
+OMC_STATE_DIR="${OMC_STATE_DIR:-${TMPDIR:-/tmp}/omc-state}"
+export OMC_STATE_DIR
+
 input=$(cat)
 ttl=${OMC_HUD_CACHE_SEC:-5}
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
