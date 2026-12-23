@@ -12,11 +12,6 @@ spec = importlib.util.spec_from_file_location("sync_agent_rules", SCRIPT)
 sync = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sync)
 
-OMX_BLOCK = (
-    "<!-- OMX:AGENTS:START -->\n"
-    "한글 블록\t탭과  공백 보존\n"
-    "<!-- OMX:AGENTS:END -->"
-)
 CLAUDE_OK = "@~/.agents/personal-rules.md\n\n## Claude 전용\n"
 
 
@@ -29,7 +24,7 @@ class SyncAgentRulesTests(unittest.TestCase):
             (self.root / name).mkdir()
         self.write(".agents/personal-rules.md", "공통 규칙 한 줄\n\n## 절\n\n내용\n")
         self.write(".claude/CLAUDE.md", CLAUDE_OK)
-        self.write(".codex/AGENTS.md", "옛 개인 지침\n\n" + OMX_BLOCK + "\n\n뒤에 붙은 것\n")
+        self.write(".codex/AGENTS.md", "옛 개인 지침\n\n뒤에 붙은 것\n")
 
     def write(self, relative, text):
         (self.root / relative).write_text(text, encoding="utf-8")
@@ -50,12 +45,11 @@ class SyncAgentRulesTests(unittest.TestCase):
         self.assertIn("공통 규칙 한 줄", err)
         self.assertEqual(self.read(".codex/AGENTS.md"), before)
 
-    def test_sync_embeds_source_verbatim_and_keeps_omx_block_bytes(self):
+    def test_sync_embeds_source_verbatim_and_drops_old_content(self):
         code, _, _ = self.run_main()
         self.assertEqual(code, 0)
         result = self.read(".codex/AGENTS.md")
         self.assertIn(self.read(".agents/personal-rules.md").rstrip(b"\n"), result)
-        self.assertIn(OMX_BLOCK.encode(), result)
         self.assertNotIn("옛 개인 지침".encode(), result)
         self.assertNotIn("뒤에 붙은 것".encode(), result)
 
@@ -77,16 +71,19 @@ class SyncAgentRulesTests(unittest.TestCase):
         self.write(".codex/AGENTS.md", text)
         self.assertEqual(self.run_main("--check")[0], 1)
 
-    def test_missing_omx_markers_fail_without_writing(self):
-        self.write(".codex/AGENTS.md", "표지 없는 파일\n")
-        code, _, err = self.run_main()
-        self.assertEqual(code, 2)
-        self.assertIn("표지", err)
-        self.assertEqual(self.read(".codex/AGENTS.md"), "표지 없는 파일\n".encode())
+    def test_sync_creates_codex_file_when_missing(self):
+        """Codex 지침 파일이 없으면 검사는 실패하고, 동기화하면 새로 만든다."""
+        (self.root / ".codex/AGENTS.md").unlink()
+        self.assertEqual(self.run_main("--check")[0], 1)
+        self.assertEqual(self.run_main()[0], 0)
+        self.assertIn("공통 규칙 한 줄".encode(), self.read(".codex/AGENTS.md"))
 
-    def test_missing_end_marker_fails(self):
-        self.write(".codex/AGENTS.md", "<!-- OMX:AGENTS:START -->\n끝 표지 없음\n")
-        self.assertEqual(self.run_main("--check")[0], 2)
+    def test_missing_source_fails_without_writing(self):
+        """원본 지침이 없으면 실패하고 Codex 지침을 건드리지 않는다."""
+        before = self.read(".codex/AGENTS.md")
+        (self.root / ".agents/personal-rules.md").unlink()
+        self.assertEqual(self.run_main()[0], 2)
+        self.assertEqual(self.read(".codex/AGENTS.md"), before)
 
     def test_check_fails_when_claude_does_not_import_source(self):
         self.run_main()

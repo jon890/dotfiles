@@ -22,14 +22,10 @@ CODEX = Path(".codex/AGENTS.md")
 
 CLAUDE_IMPORT = "@~/.agents/personal-rules.md"
 
-OMX_START = b"<!-- OMX:AGENTS:START -->"
-OMX_END = b"<!-- OMX:AGENTS:END -->"
-
 CODEX_HEADER = """\
 # Codex 개인 지침
 
 이 아래 개인 지침은 `.agents/personal-rules.md` 에서 `.agents/scripts/sync-agent-rules.py` 가 만든다. 이 파일을 직접 고치지 않고 원본을 고친 뒤 스크립트를 돌린다.
-OMX 관리 영역은 설치 도구가 갱신하므로 직접 수정하지 않는다.
 
 """
 
@@ -39,41 +35,12 @@ CODEX_SECTION = """
 - Codex CLI 를 기본으로 안내한다.
 - Codex 관리 스킬은 플러그인으로 설치한다. 기존 개별 복사와 원본 폴더 연결은 플러그인이 제공하는 스킬을 확인한 뒤 단계적으로 정리한다.
 - 다른 저장소를 바꾸는 위임은 `orchestration` 스킬로 한다.
-
 """
-
-OMX_WRAP_HEAD = "<details>\n<summary>OMX 관리 지침</summary>\n\n"
-OMX_WRAP_TAIL = "\n\n</details>\n"
-
-
-class SyncError(Exception):
-    pass
-
-
-def extract_omx_block(existing: bytes) -> bytes:
-    """기존 AGENTS.md 에서 OMX 관리 블록을 표지 포함 바이트 그대로 잘라 낸다."""
-    start = existing.find(OMX_START)
-    if start < 0:
-        raise SyncError(f"{OMX_START.decode()} 표지를 찾지 못했다")
-    end = existing.find(OMX_END, start)
-    if end < 0:
-        raise SyncError(f"{OMX_END.decode()} 표지를 찾지 못했다")
-    return existing[start : end + len(OMX_END)]
 
 
 def build_codex(root: Path) -> bytes:
     source = (root / SOURCE).read_bytes()
-    existing = (root / CODEX).read_bytes()
-    block = extract_omx_block(existing)
-    return (
-        CODEX_HEADER.encode()
-        + source.rstrip(b"\n")
-        + b"\n"
-        + CODEX_SECTION.encode()
-        + OMX_WRAP_HEAD.encode()
-        + block
-        + OMX_WRAP_TAIL.encode()
-    )
+    return CODEX_HEADER.encode() + source.rstrip(b"\n") + b"\n" + CODEX_SECTION.encode()
 
 
 def check_claude(root: Path) -> list[str]:
@@ -93,12 +60,12 @@ def check_claude(root: Path) -> list[str]:
 def run(root: Path, check: bool) -> int:
     try:
         expected = build_codex(root)
-    except (SyncError, OSError) as error:
+    except OSError as error:
         print(f"실패: {error}", file=sys.stderr)
         return 2
 
     problems = check_claude(root)
-    current = (root / CODEX).read_bytes()
+    current = (root / CODEX).read_bytes() if (root / CODEX).exists() else b""
     drift = current != expected
 
     if check:
