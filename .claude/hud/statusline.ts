@@ -1,21 +1,20 @@
-// Claude Code 상태 줄. 예전 OMC 상태 줄과 같은 모양으로 낸다(사용자 결정 2026-12-23).
-//   [폴더] | branch:<브랜치>
-//   Model: <모델> | effort:<effort> | session:<분>m | ctx:[####------]42% | 🔧도구 🤖에이전트 ⚡스킬 호출 수
-//   5h:[##------]20%(1h28m) wk:[...] fable:[...]
-//   [!] 컨텍스트가 80% 이상일 때만 나오는 안내
+// Claude Code 상태 줄. 배경색 없이 아이콘, 글자색, 얇은 막대로 구분한다(사용자 결정 2026-12-24).
+//   <폴더 아이콘> ~/projects/app  <브랜치 아이콘> main
+//   <모델> <effort> · 1시간 35분   컨텍스트 ━━━━━━━━━━━━ 42%  (80% 이상이면 /compact 권장)
+//   5시간 ━━━━━━━━ 20% 1h28m   주간 ...   Fable ...
+// 아이콘은 Nerd Font 글자라 `Symbols Nerd Font` 가 설치돼 있어야 보인다.
 // 사용률은 Orca 가 계산한 값(`orca account list --json`)을 쓴다(사용자 결정 2026-12-22).
 // 상태 줄은 대화가 오갈 때마다 불려서, 그릴 때는 저장한 값만 읽고 5분이 지났으면 뒤에서 `--refresh` 를 띄워 다시 읽는다.
 // 저장 파일에는 계정 id 와 퍼센트, 초기화 시각만 둔다. 이메일은 저장하지 않는다.
-// 호출 수와 세션 시작 시각은 대화 기록에서 센다. 기록이 수십 MB 까지 커져서, 세션마다 읽은 자리를 저장하고 늘어난 부분만 읽는다.
+// 세션 시작 시각은 대화 기록의 앞부분에서 읽는다. 기록이 수십 MB 까지 커져서 전체를 읽지 않는다.
 // Orca 값이 없거나 30분보다 오래됐거나 이 세션의 계정 것이 아니면 Claude Code 가 넘긴 rate_limits 를 쓴다.
 import { execFile, spawn } from "node:child_process"
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { basename, dirname, join, resolve } from "node:path"
+import { homedir, tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 type Window = { used: number; resetsAt: number }
-type Counts = { offset: number; start: number | null; tools: number; agents: number; skills: number }
 type Limits = { weekly?: Window; session?: Window; fable?: Window; updatedAt: number }
 
 const REFRESH_MS = 5 * 60 * 1000
@@ -23,15 +22,21 @@ const STALE_MS = 30 * 60 * 1000
 const CTX_WARN = 70
 const CTX_COMPACT = 80
 const CTX_CRITICAL = 85
+const PATH_MAX = 48
+const HEAD_BYTES = 256 * 1024
 const DIR = process.env.STATUSLINE_DIR || join(tmpdir(), "claude-statusline")
 const CACHE = join(DIR, "limits.json")
 const TRIED = join(DIR, "tried")
 
-const color = (code: number, text: string) => `\x1b[${code}m${text}\x1b[0m`
-const dim = (text: string) => color(2, text)
+const RGB = { fg: "192;202;245", dim: "107;115;148", track: "59;66;97", blue: "122;162;247", cyan: "125;207;255", purple: "187;154;247", green: "158;206;106", yellow: "224;175;104", red: "247;118;142" }
+type Tone = keyof typeof RGB
+const color = (tone: Tone, text: string) => (text ? `\x1b[38;2;${RGB[tone]}m${text}\x1b[0m` : "")
+const dim = (text: string) => color("dim", text)
+const bold = (text: string) => (text ? `\x1b[1m${text}` : "")
+const ICON = { folder: "\uf07b", branch: "\ue0a0" }
 
-export function level(percent: number): number {
-  return percent >= 90 ? 31 : percent >= 70 ? 33 : 32
+export function level(percent: number): Tone {
+  return percent >= 90 ? "red" : percent >= 70 ? "yellow" : "green"
 }
 
 export function duration(ms: number): string {
@@ -40,50 +45,49 @@ export function duration(ms: number): string {
   return d ? `${d}d${h}h` : `${h}h${m}m`
 }
 
-function bar(percent: number, width: number, code: number): string {
+export function elapsed(ms: number): string {
+  const min = Math.max(0, Math.floor(ms / 60000))
+  const [d, h, m] = [Math.floor(min / 1440), Math.floor((min % 1440) / 60), min % 60]
+  return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m}분` : `${m}분`
+}
+
+// 홈은 `~` 로 줄이고, 그래도 길면 가운데 폴더를 뺀다
+export function shortPath(dir: string, home = homedir()): string {
+  const text = dir === home ? "~" : dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : dir
+  const parts = text.split("/")
+  return text.length > PATH_MAX && parts.length > 4 ? [parts[0], parts[1], "…", ...parts.slice(-2)].join("/") : text
+}
+
+function bar(percent: number, width: number, tone: Tone): string {
   const filled = Math.min(width, Math.max(0, Math.round((percent / 100) * width)))
-  return `[${color(code, "#".repeat(filled))}${dim("-".repeat(width - filled))}]`
+  return color(tone, "━".repeat(filled)) + color("track", "━".repeat(width - filled))
 }
 
 function contextPart(percent: number): string {
-  const code = percent >= CTX_CRITICAL ? 31 : percent >= CTX_WARN ? 33 : 32
-  const note = percent >= CTX_CRITICAL ? " CRITICAL" : percent >= CTX_COMPACT ? " COMPRESS?" : ""
-  return `ctx:${bar(percent, 10, code)}${color(code, `${percent}%${note}`)}`
+  const tone = percent >= CTX_CRITICAL ? "red" : percent >= CTX_WARN ? "yellow" : "green"
+  return `${dim("컨텍스트")} ${bar(percent, 12, tone)} ${color(tone, `${percent}%`)}${percent >= CTX_COMPACT ? `  ${color(tone, "/compact 권장")}` : ""}`
 }
 
-// 대화 기록에서 앞서 읽은 자리 뒤의 줄만 센다. 끝나지 않은 마지막 줄은 다음에 읽는다. 기록이 짧아졌으면 처음부터 센다
-export function countCalls(file: string, before: Counts | null): Counts {
-  const size = statSync(file).size
-  const counts: Counts = before && before.offset <= size ? { ...before } : { offset: 0, start: null, tools: 0, agents: 0, skills: 0 }
-  if (size === counts.offset) return counts
-  const chunk = Buffer.alloc(size - counts.offset)
+// 대화 기록 앞부분에서 처음 나오는 시각을 읽는다. 읽은 범위 끝에서 잘린 줄은 보지 않는다
+export function startedAt(file: string): number | null {
+  const chunk = Buffer.alloc(HEAD_BYTES)
   const fd = openSync(file, "r")
   let read = 0
   try {
-    read = readSync(fd, chunk, 0, chunk.length, counts.offset)
+    read = readSync(fd, chunk, 0, chunk.length, 0)
   } finally {
     closeSync(fd)
   }
   const end = chunk.subarray(0, read).lastIndexOf(10) + 1
-  counts.offset += end
   for (const line of chunk.toString("utf8", 0, end).split("\n")) {
-    if (counts.start !== null && !line.includes('"tool_use"')) continue
-    let row: any
     try {
-      row = JSON.parse(line)
+      const at = Date.parse(JSON.parse(line)?.timestamp)
+      if (at) return at
     } catch {
-      continue
-    }
-    if (counts.start === null) counts.start = Date.parse(row?.timestamp) || null
-    if (row?.type !== "assistant" || !Array.isArray(row.message?.content)) continue
-    for (const block of row.message.content) {
-      if (block?.type !== "tool_use") continue
-      counts.tools++
-      if (block.name === "Agent" || block.name === "Task") counts.agents++
-      if (block.name === "Skill") counts.skills++
+      // 빈 줄이나 깨진 줄은 건너뛴다
     }
   }
-  return counts
+  return null
 }
 
 // git 을 띄우지 않고 .git/HEAD 를 읽는다. 워크트리의 .git 은 `gitdir: <경로>` 한 줄이다
@@ -136,34 +140,26 @@ export function pickLimits(input: any, cached: Record<string, Limits> | null, id
   return { ...orca, weekly: orca.weekly ?? weekly, session: orca.session ?? session }
 }
 
-export function render(input: any, limits: Partial<Limits>, counts: Counts | null, now: number): string {
+export function render(input: any, limits: Partial<Limits>, start: number | null, now: number): string {
   const cwd = input?.workspace?.current_dir ?? input?.cwd ?? process.cwd()
   const branch = branchOf(cwd)
-  const started = counts?.start ?? (typeof input?.cost?.total_duration_ms === "number" ? now - input.cost.total_duration_ms : null)
+  const started = start ?? (typeof input?.cost?.total_duration_ms === "number" ? now - input.cost.total_duration_ms : null)
   const used = input?.context_window?.used_percentage
   const context = typeof used === "number" ? Math.min(100, Math.max(0, Math.round(used))) : null
-  const calls = counts ? [["🔧", counts.tools], ["🤖", counts.agents], ["⚡", counts.skills]].filter(([, n]) => n).map(([icon, n]) => `${icon}${n}`) : []
   const usage = (label: string, window: Window | undefined) => {
     if (!window || window.resetsAt <= now) return ""
-    const code = level(window.used)
-    return `${label}:${bar(window.used, 8, code)}${color(code, `${Math.round(window.used)}%`)}${dim(`(${duration(window.resetsAt - now)})`)}`
+    const tone = level(window.used)
+    return `${dim(label)} ${bar(window.used, 8, tone)} ${color(tone, `${Math.round(window.used)}%`)} ${dim(duration(window.resetsAt - now))}`
   }
   const join = (parts: string[], gap: string) => parts.filter(Boolean).join(gap)
-  const pipe = dim(" | ")
+  // effort 는 경고색(노랑, 빨강)과 겹치지 않는 굵은 하늘색으로 강조한다
+  const model = join([color("fg", input?.model?.display_name ?? ""), bold(color("cyan", input?.effort?.level ?? ""))], " ")
+  const time = started !== null ? dim(elapsed(now - started)) : ""
   return [
-    join([`[${color(36, basename(cwd))}]`, branch ? `branch:${color(36, branch)}` : ""], pipe),
-    join(
-      [
-        input?.model?.display_name ? color(36, `Model: ${input.model.display_name}`) : "",
-        input?.effort?.level ? `effort:${input.effort.level}` : "",
-        started !== null ? `session:${color(32, `${Math.max(0, Math.floor((now - started) / 60000))}m`)}` : "",
-        context !== null ? contextPart(context) : "",
-        calls.join(" "),
-      ],
-      pipe,
-    ),
-    join([usage("5h", limits.session), usage("wk", limits.weekly), usage("fable", limits.fable)], " "),
-    context !== null && context >= CTX_COMPACT ? color(context >= CTX_CRITICAL ? 31 : 33, `[!] ctx ${context}% >= ${CTX_COMPACT}% threshold - run /compact`) : "",
+    // 아이콘은 글꼴에 따라 두 칸 폭으로 그려져서 이름과 두 칸 띄운다
+    join([color("blue", `${ICON.folder}  ${shortPath(cwd)}`), branch ? color("purple", `${ICON.branch}  ${branch}`) : ""], "    "),
+    join([join([model, time], dim(" · ")), context !== null ? contextPart(context) : ""], "   "),
+    join([usage("5시간", limits.session), usage("주간", limits.weekly), usage("Fable", limits.fable)], "   "),
   ]
     .filter(Boolean)
     .join("\n")
@@ -175,22 +171,11 @@ function save(file: string, value: unknown): void {
   renameSync(temp, file)
 }
 
-function readCounts(input: any): Counts | null {
-  const id = String(input?.session_id ?? "")
-  if (typeof input?.transcript_path !== "string" || !/^[\w-]+$/.test(id)) return null
-  const file = join(DIR, `calls-${id}.json`)
-  let before: Counts | null = null
+function readStart(input: any): number | null {
   try {
-    before = JSON.parse(readFileSync(file, "utf8"))
+    return startedAt(input.transcript_path)
   } catch {
-    // 이 세션을 처음 그린다
-  }
-  try {
-    const counts = countCalls(input.transcript_path, before)
-    if (counts.offset !== before?.offset) save(file, counts)
-    return counts
-  } catch {
-    return before
+    return null
   }
 }
 
@@ -229,7 +214,7 @@ function main(): void {
     // 첫 실행
   }
   mkdirSync(DIR, { recursive: true, mode: 0o700 })
-  console.log(render(input, pickLimits(input, cached, accountId(process.env.CLAUDE_CONFIG_DIR), now), readCounts(input), now))
+  console.log(render(input, pickLimits(input, cached, accountId(process.env.CLAUDE_CONFIG_DIR), now), readStart(input), now))
   if (age(TRIED, now) > REFRESH_MS) {
     writeFileSync(TRIED, "")
     spawn(process.execPath, [fileURLToPath(import.meta.url), "--refresh"], { detached: true, stdio: "ignore" }).unref()
