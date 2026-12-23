@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { accountId, branchOf, duration, elapsed, limitsByAccount, pickLimits, render, shortPath, startedAt } from "./statusline.ts"
+import { accountId, branchOf, duration, limitsByAccount, pickLimits, render, shortPath } from "./statusline.ts"
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
@@ -40,35 +40,42 @@ test("설정 폴더에서 Orca 계정 id 를 읽고 기본 폴더는 기본 계�
   assert.equal(accountId(undefined), "claude-system-default")
 })
 
-test("폴더와 브랜치, 모델과 세션 시간과 컨텍스트 사용량, 사용률을 한 줄씩 낸다", () => {
+test("첫 줄에 폴더와 모델을 띠로 잇고 둘째 줄에 컨텍스트와 사용률을 막대로 낸다", () => {
   const window = (used: number, hours: number) => ({ used, resetsAt: NOW + hours * HOUR })
   const limits = { session: window(84, 1.5), weekly: window(58, 72), fable: window(0, 72) }
-  const lines = plain(render({ ...input, effort: { level: "high" } }, limits, NOW - 95 * 60_000, NOW)).split("\n")
-  assert.deepEqual(lines, [
-    "\uf07b  /",
-    "Opus 5.6 high · 1시간 35분   컨텍스트 ━━━━━━━━━━━━ 42%",
-    "5시간 ━━━━━━━━ 84% 1h30m   주간 ━━━━━━━━ 58% 3d0h   Fable ━━━━━━━━ 0% 3d0h",
+  assert.deepEqual(plain(render({ ...input, effort: { level: "high" } }, limits, NOW)).split("\n"), [
+    " \uf07b  / \ue0b0 \uf2db  Opus 5.6 · high \ue0b0",
+    "컨텍스트 ━━━━━━━━━━━━ 42%   5시간 ━━━━━━━━ 84% 1h30m   주간 ━━━━━━━━ 58% 3d0h   Fable ━━━━━━━━ 0% 3d0h",
   ])
 })
 
-test("컨텍스트가 80% 이상 차면 /compact 를 권하고, 70%부터 노란색, 85%부터 빨간색이다", () => {
-  const at = (used_percentage: number) => render({ ...input, context_window: { used_percentage } }, {}, null, NOW)
-  assert.match(plain(at(79)), /79%$/)
-  assert.match(plain(at(80)), /80%  \/compact 권장$/)
-  const [green, yellow, red] = ["158;206;106", "224;175;104", "247;118;142"]
-  assert.ok(at(69).includes(`${green}m69%`))
-  assert.ok(at(70).includes(`${yellow}m70%`))
-  assert.ok(at(85).includes(`${red}m85%`))
+test("띠 안의 글자마다 배경색이 있어 중간이 비지 않는다", () => {
+  const [line] = render({ ...input, effort: { level: "high" } }, {}, NOW).split("\n")
+  let back = false
+  for (const [, codes, text] of line.matchAll(/\x1b\[([\d;]+)m([^\x1b]*)/g)) {
+    if (codes === "0") back = false
+    if (codes.startsWith("48;")) back = true
+    if (text && text !== "\ue0b0") assert.ok(back, `배경이 없는 글자: ${JSON.stringify(text)}`)
+  }
+})
+
+test("컨텍스트 막대는 70%부터 노란색, 85%부터 빨간색이고 80%부터 /compact 를 권한다", () => {
+  const at = (used_percentage: number) => render({ ...input, context_window: { used_percentage } }, {}, NOW)
+  assert.ok(at(69).includes("158;206;106m69%"))
+  assert.ok(at(70).includes("224;175;104m70%"))
+  assert.ok(at(85).includes("247;118;142m85%"))
+  assert.doesNotMatch(plain(at(79)), /compact/)
+  assert.match(plain(at(80)), /80% \/compact 권장/)
 })
 
 test("effort 는 굵은 하늘색으로 강조하고, 값이 없으면 자리를 비운다", () => {
-  assert.ok(render({ ...input, effort: { level: "high" } }, {}, null, NOW).includes("\x1b[1m\x1b[38;2;125;207;255mhigh\x1b[0m"))
-  assert.match(plain(render(input, {}, NOW - 5 * 60_000, NOW)), /Opus 5\.6 · 5분 /)
+  assert.ok(render({ ...input, effort: { level: "high" } }, {}, NOW).includes("\x1b[1m\x1b[38;2;125;207;255mhigh\x1b[0m"))
+  assert.doesNotMatch(plain(render(input, {}, NOW)), /·/)
 })
 
 test("초기화 시각이 지난 사용률과 값이 없는 칸은 보이지 않는다", () => {
-  assert.doesNotMatch(plain(render(input, { weekly: { used: 99, resetsAt: NOW - 1 } }, null, NOW)), /주간|·/)
-  assert.equal(plain(render({ cwd: "/" }, {}, null, NOW)), "\uf07b  /")
+  assert.doesNotMatch(plain(render(input, { weekly: { used: 99, resetsAt: NOW - 1 } }, NOW)), /주간/)
+  assert.equal(plain(render({ cwd: "/" }, {}, NOW)), " \uf07b  / \ue0b0")
 })
 
 test("홈 폴더는 ~ 로 줄이고, 긴 경로는 가운데를 빼며, 이름만 비슷한 폴더는 그대로 둔다", () => {
@@ -76,19 +83,6 @@ test("홈 폴더는 ~ 로 줄이고, 긴 경로는 가운데를 빼며, 이름�
   assert.equal(shortPath("/Users/me/projects/app", "/Users/me"), "~/projects/app")
   assert.equal(shortPath("/Users/me2/app", "/Users/me"), "/Users/me2/app")
   assert.equal(shortPath("/Users/me/projects/some-long-repo/worktrees/some-long-repo/feature-login", "/Users/me"), "~/projects/…/some-long-repo/feature-login")
-})
-
-test("세션 시간은 분, 시간, 일 단위로 쓴다", () => {
-  assert.deepEqual([5, 95, 2881].map((min) => elapsed(min * 60_000)), ["5분", "1시간 35분", "2일 0시간"])
-})
-
-test("세션 시작은 대화 기록에서 처음 나오는 시각이고, 시각이 없거나 쓰다 만 줄이면 비운다", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "statusline-")), "t.jsonl")
-  const row = JSON.stringify({ timestamp: new Date(NOW).toISOString() })
-  writeFileSync(file, `{"type":"mode"}\n깨진 줄\n${row}\n${JSON.stringify({ timestamp: new Date(NOW + HOUR).toISOString() })}\n`)
-  assert.equal(startedAt(file), NOW)
-  writeFileSync(file, row)
-  assert.equal(startedAt(file), null)
 })
 
 test("일반 저장소와 워크트리의 브랜치를 읽고 저장소가 아니면 비운다", () => {
