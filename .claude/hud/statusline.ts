@@ -29,6 +29,8 @@ const RGB = { ink: "26;27;38", fg: "192;202;245", dim: "107;115;148", track: "59
 type Tone = keyof typeof RGB
 const color = (tone: Tone, text: string) => (text ? `\x1b[38;2;${RGB[tone]}m${text}\x1b[0m` : "")
 const dim = (text: string) => color("dim", text)
+// 막대 앞의 제목. 남은 시간 같은 보조 값(흐린 회색)보다 먼저 읽히게 굵고 밝게 쓴다
+const title = (text: string) => `\x1b[1m${color("fg", text)}`
 const ICON = { folder: "\uf07b", branch: "\ue0a0", model: "\uf2db", arrow: "\ue0b0" }
 
 export function level(percent: number): Tone {
@@ -67,7 +69,7 @@ function ribbon(segments: Segment[]): string {
 
 function contextPart(percent: number): string {
   const tone = percent >= CTX_CRITICAL ? "red" : percent >= CTX_WARN ? "yellow" : "green"
-  return `${dim("컨텍스트")} ${bar(percent, 12, tone)} ${color(tone, `${percent}%`)}${percent >= CTX_COMPACT ? ` ${color(tone, "/compact 권장")}` : ""}`
+  return `${title("컨텍스트")} ${bar(percent, 12, tone)} ${color(tone, `${percent}%`)}${percent >= CTX_COMPACT ? ` ${color(tone, "/compact 권장")}` : ""}`
 }
 
 // git 을 띄우지 않고 .git/HEAD 를 읽는다. 워크트리의 .git 은 `gitdir: <경로>` 한 줄이다
@@ -128,7 +130,7 @@ export function render(input: any, limits: Partial<Limits>, now: number): string
   const usage = (label: string, window: Window | undefined) => {
     if (!window || window.resetsAt <= now) return ""
     const tone = level(window.used)
-    return `${dim(label)} ${bar(window.used, 8, tone)} ${color(tone, `${Math.round(window.used)}%`)} ${dim(duration(window.resetsAt - now))}`
+    return `${title(label)} ${bar(window.used, 8, tone)} ${color(tone, `${Math.round(window.used)}%`)} ${dim(duration(window.resetsAt - now))}`
   }
   // effort 는 경고색(노랑, 빨강)과 겹치지 않는 굵은 하늘색으로 강조한다
   const effort = input?.effort?.level ? `\x1b[1m${color("cyan", input.effort.level)}` : ""

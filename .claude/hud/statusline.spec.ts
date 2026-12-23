@@ -68,6 +68,12 @@ test("컨텍스트 막대는 70%부터 노란색, 85%부터 빨간색이고 80%�
   assert.match(plain(at(80)), /80% \/compact 권장/)
 })
 
+test("막대의 제목은 굵고 밝게, 남은 시간은 흐리게 쓴다", () => {
+  const line = render(input, { weekly: { used: 58, resetsAt: NOW + 72 * HOUR } }, NOW)
+  for (const name of ["컨텍스트", "주간"]) assert.ok(line.includes(`\x1b[1m\x1b[38;2;192;202;245m${name}\x1b[0m`), name)
+  assert.ok(line.includes("\x1b[38;2;107;115;148m3d0h"))
+})
+
 test("effort 는 굵은 하늘색으로 강조하고, 값이 없으면 자리를 비운다", () => {
   assert.ok(render({ ...input, effort: { level: "high" } }, {}, NOW).includes("\x1b[1m\x1b[38;2;125;207;255mhigh\x1b[0m"))
   assert.doesNotMatch(plain(render(input, {}, NOW)), /·/)
