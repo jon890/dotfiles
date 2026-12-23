@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { accountId, branchOf, duration, limitsByAccount, pickLimits, render, shortPath } from "./statusline.ts"
+import { accountId, branchOf, duration, isNewer, limitsByAccount, pickLimits, render, shortPath } from "./statusline.ts"
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
@@ -59,13 +59,29 @@ test("띠 안의 글자마다 배경색이 있어 중간이 비지 않는다", (
   }
 })
 
-test("컨텍스트 막대는 70%부터 노란색, 85%부터 빨간색이고 80%부터 /compact 를 권한다", () => {
+test("컨텍스트 막대는 70%부터 노란색, 85%부터 빨간색이고 80%부터 셋째 줄에 압축하라고 알린다", () => {
   const at = (used_percentage: number) => render({ ...input, context_window: { used_percentage } }, {}, NOW)
   assert.ok(at(69).includes("158;206;106m69%"))
   assert.ok(at(70).includes("224;175;104m70%"))
   assert.ok(at(85).includes("247;118;142m85%"))
   assert.doesNotMatch(plain(at(79)), /compact/)
-  assert.match(plain(at(80)), /80% \/compact 권장/)
+  assert.match(plain(at(80)).split("\n")[2], /80% 찼습니다\. \/compact 로 압축하세요$/)
+})
+
+test("새 버전이 있을 때만 셋째 줄에 claude update 를 알리고, 압축 안내와 함께 나온다", () => {
+  const lines = (release: object, used_percentage = 42) => plain(render({ ...input, context_window: { used_percentage } }, {}, NOW, release)).split("\n")
+  assert.match(lines({ installed: "2.1.357", latest: "2.1.358" })[2], /2\.1\.358 이 나왔습니다\(지금 2\.1\.357\)\. claude update/)
+  assert.equal(lines({ installed: "2.1.357", latest: "2.1.357" }).length, 2)
+  assert.equal(lines({ installed: "2.1.357" }).length, 2)
+  assert.match(lines({ installed: "2.1.357", latest: "2.1.358" }, 83)[2], /\/compact.*claude update/)
+})
+
+test("버전은 숫자로 비교하고, 버전 꼴이 아니면 새 버전으로 보지 않는다", () => {
+  assert.ok(isNewer("2.1.100", "2.1.99"))
+  assert.ok(isNewer("3.0.0", "2.9.9"))
+  assert.ok(!isNewer("2.1.99", "2.1.100"))
+  assert.ok(!isNewer("<html>", "2.1.99"))
+  assert.ok(!isNewer("2.1.99", undefined))
 })
 
 test("막대의 제목은 굵고 밝게, 남은 시간은 흐리게 쓴다", () => {
