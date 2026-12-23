@@ -1,0 +1,1 @@
+../../personal/fos-skills/export-only-skills/korean-check/references/korean-core.md

@@ -3,13 +3,12 @@
 AI 가 대신 쓴 글이 내가 쓴 글처럼 읽히게 만드는 규칙이다.
 Dooray 업무와 댓글, 메신저, 메일, 사내 회신, 팀 공유가 대상이다.
 
-이 문서는 개인 습관만 담는다. 아래 표의 앞 세 층을 먼저 지킨다.
+이 문서는 개인 습관만 담는다. 아래 표의 언어와 매체 층을 먼저 지킨다.
 
 | 층 | 파일 |
 | --- | --- |
-| 언어 | `~/personal/fos-skills/export-only-skills/korean-check/references/korean-style.md` |
-| 구조 | `~/personal/fos-skills/export-only-skills/korean-check/references/writing-structure.md` |
-| 매체 | `~/personal/fos-skills/export-only-skills/korean-check/references/markdown-readability.md` |
+| 언어 | `~/personal/fos-skills/export-only-skills/korean-check/references/korean-core.md` |
+| 매체 | `~/personal/fos-skills/export-only-skills/content-preview/references/render-traps.md` |
 | 개인 | 이 문서 |
 
 ## 호칭과 멘션
