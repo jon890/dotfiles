@@ -80,5 +80,25 @@ class AllowTests(unittest.TestCase):
         self.assertFalse(denied("git show --stat HEAD -- .env"))
 
 
+HOME_INFRA = pathlib.Path("~/personal/fos-home-infra").expanduser()
+JENKINSFILE = "jenkins/jobs/deploy-blog/Jenkinsfile"
+
+
+@unittest.skipUnless((HOME_INFRA / JENKINSFILE).exists(), "fos-home-infra checkout 이 없다")
+class JenkinsfileExceptionTests(unittest.TestCase):
+    def test_tracked_in_allowed_repo(self):
+        """허락한 저장소에 커밋된 Jenkinsfile 은 통과한다"""
+        self.assertFalse(denied(f"cd {HOME_INFRA} && cat {JENKINSFILE}"))
+        self.assertFalse(denied(f"git -C {HOME_INFRA} diff -- {JENKINSFILE}"))
+
+    def test_other_secret_in_same_command(self):
+        """허락한 Jenkinsfile 과 함께 .env 를 출력하면 거절한다"""
+        self.assertTrue(denied(f"cd {HOME_INFRA} && cat {JENKINSFILE} .env"))
+
+    def test_untracked_or_other_folder(self):
+        """추적하지 않는 Jenkinsfile 과 다른 폴더의 Jenkinsfile 은 거절한다"""
+        self.assertTrue(denied(f"cd {HOME_INFRA} && cat jenkins/jobs/none/Jenkinsfile"))
+        self.assertTrue(denied("cd /tmp && cat Jenkinsfile"))
+
 if __name__ == "__main__":
     unittest.main()

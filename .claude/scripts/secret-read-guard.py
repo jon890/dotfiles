@@ -16,6 +16,10 @@ Python 으로 읽어 필요한 판정(키 이름, 길이, 일치 여부)만 출�
 
 출력하지 않는 형태는 통과시킨다. grep 의 -c, -l, -L, -q 와 출력이 /dev/null 로 가는 명령이다.
 heredoc 본문과 Python 같은 다른 해석기의 인자는 보지 않는다.
+grep, rg, sed, awk 의 검색어와 스크립트 인자는 파일이 아니라 보지 않는다.
+git 이 추적하는 소스 코드(SOURCE_NAME)는 이름에 credential 이나 secret 이 있어도 통과시킨다(사용자 결정 2026-12-23).
+추적하는지 확인하지 못하면 거절한다. 설정 파일과 키 파일은 추적하더라도 거절한다.
+예외로 JENKINSFILE_REPOS 의 저장소가 추적하는 Jenkinsfile 은 통과시킨다(사용자 결정 2026-12-23). 다른 저장소의 것은 거절한다.
 
 PreToolUse 훅으로 쓴다. 입력을 고치지 않고 `permissionDecision: deny` 와 안내 문구만 낸다.
 판정하지 못하면 아무것도 내지 않는다.
@@ -24,8 +28,10 @@ PreToolUse 훅으로 쓴다. 입력을 고치지 않고 `permissionDecision: den
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import subprocess
 import sys
 
 READERS = {
@@ -46,6 +52,72 @@ SECRET_NAME = re.compile(
         |^\.(npmrc|netrc|pgpass)$)""",
     re.I | re.X,
 )
+
+
+SOURCE_NAME = re.compile(r"\.(java|kt|py|ts|tsx|js|mjs)$", re.I)
+JENKINSFILE_REPOS = ("~/personal/fos-home-infra",)
+PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "sed", "awk", "gawk"}
+PATTERN_OPTION = re.compile(r"^-[A-Za-z]*[ef]|^--(regexp|file|files|expression)(=|$)")
+
+
+def without_pattern(head: str, args: list[str]) -> list[str]:
+    """검색어나 스크립트인 첫 인자를 뺀다. -e 나 -f 로 줬으면 첫 인자가 파일일 수 있어 빼지 않는다."""
+    if head not in PATTERN_FIRST or any(PATTERN_OPTION.match(a) for a in args):
+        return args
+    first = next((i for i, a in enumerate(args) if not a.startswith("-")), None)
+    return args if first is None else args[:first] + args[first + 1:]
+
+
+def tracked_source(token: str, cwd: str | None, revision: bool) -> bool:
+    """git 이 추적하는 소스 코드인지 본다. revision 은 `git show <커밋>:<경로>` 처럼 커밋에서 읽는 경우다."""
+    if not SOURCE_NAME.search(token):
+        return False
+    if revision and re.match(r"^[\w./~^@-]+:[^/]", token):
+        return True
+    if cwd is None:
+        return False
+    path = os.path.realpath(os.path.join(cwd, os.path.expanduser(token)))
+    try:
+        done = subprocess.run(
+            ["git", "-C", os.path.dirname(path), "ls-files", "--error-unmatch", "--", path],
+            capture_output=True, timeout=3, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def tracked_jenkinsfile(token: str, cwd: str | None, revision: bool) -> bool:
+    """JENKINSFILE_REPOS 의 저장소나 그 워크트리가 추적하는 Jenkinsfile 인지 본다. 확인하지 못하면 False 다."""
+    if token.rsplit("/", 1)[-1] != "Jenkinsfile" or cwd is None:
+        return False
+    from_commit = revision and re.match(r"^[\w./~^@-]+:[^/]", token)
+    path = "" if from_commit else os.path.expanduser(token)
+    # 글자 그대로인 앞쪽 폴더에서 저장소를 찾는다. 와일드카드 뒤는 git 이 푼다.
+    folder = os.path.join(cwd, re.split(r"[*?\[]", path)[0].rpartition("/")[0])
+
+    def git(*args: str) -> str | None:
+        done = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=3, check=False)
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    try:
+        common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+        allowed = {os.path.realpath(os.path.join(os.path.expanduser(r), ".git")) for r in JENKINSFILE_REPOS}
+        if not common or os.path.realpath(common) not in allowed:
+            return False
+        return bool(from_commit) or git("ls-files", "--error-unmatch", "--", os.path.join(cwd, path)) is not None
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def moved(cwd: str | None, target: str) -> str | None:
+    """cd 나 -C 로 옮긴 폴더. 변수나 명령 치환이 들어 알 수 없으면 None 이다."""
+    if re.search(r"[$`*?]", target):
+        return None
+    target = os.path.expanduser(target)
+    if os.path.isabs(target):
+        return target
+    return None if cwd is None else os.path.join(cwd, target)
 
 
 def strip_heredocs(command: str) -> str:
@@ -89,7 +161,7 @@ def segments(command: str) -> list[list[str]]:
     return result
 
 
-def offending(command: str) -> str | None:
+def offending(command: str, cwd: str | None = None) -> str | None:
     for words in segments(strip_heredocs(command)):
         # 앞의 환경 변수 대입과 sudo, command 같은 감싸기를 뗀다
         while words and (re.match(r"^\w+=", words[0]) or words[0] in {"sudo", "command", "exec", "time", "nohup"}):
@@ -98,15 +170,21 @@ def offending(command: str) -> str | None:
             continue
         head = words[0].rsplit("/", 1)[-1]
         args = words[1:]
+        if head == "cd":
+            cwd = moved(cwd, args[0]) if len(args) == 1 else None
+            continue
+        here = cwd
         if any(a in {">/dev/null", "/dev/null"} for a in args) and ">" in " ".join(args):
             continue
         if head == "git":
             # -C <폴더>, -c <설정> 은 값을 함께 떼어야 하위 명령을 찾는다
             rest: list[str] = []
             skip = False
-            for a in args:
+            for i, a in enumerate(args):
                 if skip:
                     skip = False
+                    if args[i - 1] == "-C":
+                        here = moved(here, a)
                     continue
                 if a in {"-C", "-c"}:
                     skip = True
@@ -127,10 +205,12 @@ def offending(command: str) -> str | None:
                 continue
         else:
             continue
-        for token in args:
+        for token in without_pattern(head, args):
             if token.startswith("-"):
                 continue
-            if is_secret_path(token):
+            if not is_secret_path(token) or tracked_source(token, here, head == "git"):
+                continue
+            if not tracked_jenkinsfile(token, here, head == "git"):
                 return token
     return None
 
@@ -146,7 +226,7 @@ def main() -> int:
     if not isinstance(tool_input, dict) or not isinstance(tool_input.get("command"), str):
         return 0
     try:
-        target = offending(tool_input["command"])
+        target = offending(tool_input["command"], payload.get("cwd"))
     except Exception:
         return 0
     if not target:
