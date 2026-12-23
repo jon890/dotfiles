@@ -21,7 +21,6 @@ CLAUDE = Path(".claude/CLAUDE.md")
 CODEX = Path(".codex/AGENTS.md")
 
 CLAUDE_IMPORT = "@~/.agents/personal-rules.md"
-CLAUDE_OMC_IMPORT = "@CLAUDE-omc.md"
 
 OMX_START = b"<!-- OMX:AGENTS:START -->"
 OMX_END = b"<!-- OMX:AGENTS:END -->"
@@ -86,8 +85,6 @@ def check_claude(root: Path) -> list[str]:
     lines = claude.read_text(encoding="utf-8").splitlines()
     if CLAUDE_IMPORT not in lines:
         problems.append(f"{CLAUDE} 에 `{CLAUDE_IMPORT}` 줄이 없다")
-    elif CLAUDE_OMC_IMPORT in lines and lines.index(CLAUDE_IMPORT) > lines.index(CLAUDE_OMC_IMPORT):
-        problems.append(f"{CLAUDE} 에서 `{CLAUDE_IMPORT}` 가 `{CLAUDE_OMC_IMPORT}` 보다 뒤에 있다")
     if not (root / SOURCE).exists():
         problems.append(f"{SOURCE} 가 없다. Claude 가 가져올 원본이 없다")
     return problems

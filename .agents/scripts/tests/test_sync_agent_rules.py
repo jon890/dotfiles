@@ -17,7 +17,7 @@ OMX_BLOCK = (
     "한글 블록\t탭과  공백 보존\n"
     "<!-- OMX:AGENTS:END -->"
 )
-CLAUDE_OK = "@~/.agents/personal-rules.md\n\n## Claude 전용\n\n<!-- OMC:IMPORT:START -->\n\n@CLAUDE-omc.md\n"
+CLAUDE_OK = "@~/.agents/personal-rules.md\n\n## Claude 전용\n"
 
 
 class SyncAgentRulesTests(unittest.TestCase):
@@ -90,15 +90,10 @@ class SyncAgentRulesTests(unittest.TestCase):
 
     def test_check_fails_when_claude_does_not_import_source(self):
         self.run_main()
-        self.write(".claude/CLAUDE.md", "@CLAUDE-omc.md\n")
+        self.write(".claude/CLAUDE.md", "## Claude 전용\n")
         code, _, err = self.run_main("--check")
         self.assertEqual(code, 1)
         self.assertIn("personal-rules.md", err)
-
-    def test_check_fails_when_import_comes_after_omc_block(self):
-        self.run_main()
-        self.write(".claude/CLAUDE.md", "@CLAUDE-omc.md\n\n@~/.agents/personal-rules.md\n")
-        self.assertEqual(self.run_main("--check")[0], 1)
 
 
 if __name__ == "__main__":
