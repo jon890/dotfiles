@@ -13,7 +13,7 @@
 | 저장소 로컬 | `<repo>/.claude/skills/`, `<repo>/.agents/skills/` | 그 저장소에서만 뜻이 통하는 스킬 | 저장소를 열면 실린다 |
 | 개인 로컬 | `~/.claude/skills/<이름>` 실체 | 아직 쓰임이 굳지 않아 저장소에 올리지 않은 스킬 | 디렉터리 그대로 |
 | 개인 공용 | `~/personal/fos-skills/skills/<이름>/` | 회사와 개인 작업에서 함께 쓰는 스킬 | 플러그인 `fos-skills` |
-| 팀 공용 | `~/projects/AiSdtSkill/plugins/<플러그인>/skills/<이름>/` | 사내 업무용이고 팀원도 쓰는 스킬 | 팀 저장소의 플러그인 `nhn-dev`, `ai-sdt` |
+| 팀 공용 | `~/projects/<팀 저장소>/plugins/<플러그인>/skills/<이름>/` | 사내 업무용이고 팀원도 쓰는 스킬 | 팀 저장소의 플러그인 |
 
 **플러그인 스킬은 체크아웃이 아니라 설치 캐시의 복사본이 실행된다.**
 체크아웃을 고쳐도 머지하고 갱신하기 전에는 실행되는 내용이 바뀌지 않는다. 아래 「고친 뒤 이 머신에 반영하기」 를 따른다.
@@ -57,10 +57,9 @@ cd ~/.claude/skills && for n in *; do printf '%-24s %s\n' "$n" "$(readlink "$n" 
 claude plugin marketplace update fos-skills
 claude plugin update fos-skills@fos-skills
 
-# 팀 저장소: main 에 머지된 뒤
-claude plugin marketplace update ai-sdt-skills
-claude plugin update nhn-dev@ai-sdt-skills
-claude plugin update ai-sdt@ai-sdt-skills
+# 팀 저장소: main 에 머지된 뒤. 이름은 claude plugin list 의 <플러그인>@<마켓플레이스> 로 본다
+claude plugin marketplace update <팀 마켓플레이스>
+claude plugin update <플러그인>@<팀 마켓플레이스>
 ```
 
 머지 전에 고친 내용을 써 보는 방법은 `~/personal/fos-skills/docs/contributing.md` 의 「고치는 동안」 이 소유한다.

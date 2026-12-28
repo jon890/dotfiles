@@ -2,7 +2,7 @@
 """Codex 홈마다 신뢰를 기다리는 hook 을 신뢰로 기록한다.
 
 왜: Orca 는 Codex 계정마다 홈(CODEX_HOME)을 따로 쓰고, hook 신뢰 기록도 홈마다 따로 있다.
-nhn-dev 플러그인 hook 은 실행 파일이라 플러그인이 갱신될 때마다 내용 해시가 바뀌어 Codex worker 가
+팀 플러그인의 hook 은 실행 파일이라 플러그인이 갱신될 때마다 내용 해시가 바뀌어 Codex worker 가
 "Hooks need review" 화면에서 멈춘다. 사용자 결정(2026-12-03): 이 스크립트는 에이전트가 돌려도 된다.
 
 대상 홈: Orca 의 codex-accounts/*/home, codex-runtime-home/home, ~/.codex.
